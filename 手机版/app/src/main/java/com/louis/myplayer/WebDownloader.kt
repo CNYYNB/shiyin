@@ -64,7 +64,14 @@ object WebDownloader {
                 if (cur.protocol != "https" && cur.protocol != "http") { post(status, "这个文件没法下载", -1, true); return@Thread }
                 val m = (conn.contentType ?: mime ?: "").substringBefore(';').trim().ifEmpty { "application/octet-stream" }
                 if (m.startsWith("text/html")) { post(status, "这是网页，不是文件，没法下载", -1, true); conn.disconnect(); return@Thread }
-                val name = clean(URLUtil.guessFileName(cur.toString(), conn.getHeaderField("Content-Disposition") ?: disp, m))
+                var name = clean(URLUtil.guessFileName(cur.toString(), conn.getHeaderField("Content-Disposition") ?: disp, m))
+                if (name.endsWith(".bin")) {
+                    for (u in listOf(cur.toString(), url)) {
+                        val seg = Uri.parse(u).lastPathSegment ?: continue
+                        val e = seg.substringAfterLast('.', "").lowercase()
+                        if (e in AUDIO_EXT) { name = clean(seg); break }
+                    }
+                }
                 save(app, name, m, conn.contentLengthLong, conn.inputStream, status)
                 conn.disconnect()
             } catch (e: Exception) {
@@ -86,7 +93,41 @@ object WebDownloader {
         } }
     }
 
-    private fun save(app: Context, rawName: String, mime: String, total: Long, input: InputStream, status: (String, Int, Boolean) -> Unit) {
+    /** 看文件开头几个字节认格式，返回 扩展名 to MIME */
+    private fun sniff(b: ByteArray, n: Int): Pair<String, String>? {
+        fun at(i: Int, s: String) = n >= i + s.length && String(b, i, s.length, Charsets.ISO_8859_1) == s
+        return when {
+            at(0, "ID3") -> "mp3" to "audio/mpeg"
+            n >= 2 && (b[0].toInt() and 0xFF) == 0xFF && (b[1].toInt() and 0xE0) == 0xE0 && (b[1].toInt() and 0x06) != 0 -> "mp3" to "audio/mpeg"
+            n >= 2 && (b[0].toInt() and 0xFF) == 0xFF && (b[1].toInt() and 0xF6) == 0xF0 -> "aac" to "audio/aac"
+            at(0, "fLaC") -> "flac" to "audio/flac"
+            at(0, "OggS") -> (if (n >= 36 && String(b, 28, 8, Charsets.ISO_8859_1) == "OpusHead") "opus" else "ogg") to "audio/ogg"
+            at(0, "RIFF") && at(8, "WAVE") -> "wav" to "audio/wav"
+            at(4, "ftyp") -> "m4a" to "audio/mp4"
+            at(0, "MAC ") -> "ape" to "audio/x-ape"
+            at(0, "FORM") && at(8, "AIFF") -> "aiff" to "audio/aiff"
+            n >= 4 && (b[0].toInt() and 0xFF) == 0x30 && (b[1].toInt() and 0xFF) == 0x26 && (b[2].toInt() and 0xFF) == 0xB2 && (b[3].toInt() and 0xFF) == 0x75 -> "wma" to "audio/x-ms-wma"
+            at(0, "DSD ") -> "dsf" to "audio/x-dsf"
+            else -> null
+        }
+    }
+
+    private fun save(app: Context, name0: String, mime0: String, total: Long, input0: InputStream, status: (String, Int, Boolean) -> Unit) {
+        val input = java.io.BufferedInputStream(input0, 64 * 1024)
+        input.mark(64); val head = ByteArray(40); var hn = 0
+        while (hn < head.size) { val r = input.read(head, hn, head.size - hn); if (r < 0) break; hn += r }
+        input.reset()
+        var rawName = name0; var mime = mime0
+        val curExt = rawName.substringAfterLast('.', "").lowercase()
+        val known = curExt in AUDIO_EXT
+        sniff(head, hn)?.let { (e, m) ->
+            if (!known || curExt == "bin") { rawName = (if (rawName.contains('.')) rawName.substringBeforeLast('.') else rawName) + "." + e }
+            mime = m
+        }
+        if (mime == "application/octet-stream" || mime.isEmpty()) {
+            val e = rawName.substringAfterLast('.', "").lowercase()
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(e)?.let { mime = it }
+        }
         val ext = rawName.substringAfterLast('.', "").lowercase()
         val audio = mime.startsWith("audio/") || ext in AUDIO_EXT
         post(status, "开始下载：$rawName", 0, false)
@@ -112,6 +153,6 @@ object WebDownloader {
             copy(input, f.outputStream(), total, status, rawName)
             MediaScannerConnection.scanFile(app, arrayOf(f.absolutePath), null, null)
         }
-        post(status, if (audio) "下好了，在 音乐/拾音，回到拾音就能看到" else "下好了，在 下载/拾音", 100, true)
+        post(status, if (audio) "下好了，在 音乐/拾音，回到拾音就能看到" else if (ext == "bin") "下好了，但这不是能播的音频，在 下载/拾音" else "下好了，在 下载/拾音", 100, true)
     }
 }
