@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "2.4.1",
-  "apk": "myplayer-2.4.1.apk",
-  "notes": "2.4.1：网页里点下载可以存文件了，存在 音乐/拾音，回到拾音自动进曲库。",
-  "sha256": "6609310b39dadf4d69f55dfdff5c22e839437d8d970879f861c745cee37cec72"
+  "versionCode": 20,
+  "versionName": "2.4.2",
+  "apk": "myplayer-2.4.2.apk",
+  "notes": "2.4.2：网页下载重做。点下载按钮、点音频链接、长按链接选下载都行，顶部有进度条，音频存到 音乐/拾音。",
+  "sha256": "df0e1ef03893d4894eadbb143aada27444daaedc8804e625e717bdc179e7d464"
 }

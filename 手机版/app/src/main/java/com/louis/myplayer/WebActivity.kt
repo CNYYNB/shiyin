@@ -10,10 +10,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.app.DownloadManager
-import android.os.Environment
-import android.webkit.CookieManager
-import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.widget.Toast
 import android.webkit.WebResourceRequest
@@ -89,7 +85,10 @@ class WebActivity : ComponentActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val u = req.url
-                if (u.scheme == "http" || u.scheme == "https") return false
+                if (u.scheme == "http" || u.scheme == "https") {
+                    if (WebDownloader.isAudioUrl(u.toString())) { download(u.toString(), null, null); return true }
+                    return false
+                }
                 // 其它协议（应用跳转等）交给系统，打不开就忽略
                 try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
                 return true
@@ -100,27 +99,22 @@ class WebActivity : ComponentActivity() {
             override fun onProgressChanged(view: WebView, p: Int) { bar.progress = p; bar.visibility = if (p in 1..99) View.VISIBLE else View.GONE }
             override fun onReceivedTitle(view: WebView, title: String?) { titleView.text = title ?: "" }
         }
-        // 网页里的下载：交给系统下载管理器，存到 音乐/拾音，下完系统媒体库会收录，回到拾音自动扫进曲库
-        web.setDownloadListener { dUrl, ua, disp, mime, _ ->
-            val sc = Uri.parse(dUrl).scheme
-            if (sc != "http" && sc != "https") { Toast.makeText(this, "这个文件没法下载", Toast.LENGTH_SHORT).show(); return@setDownloadListener }
-            try {
-                val name = URLUtil.guessFileName(dUrl, disp, mime).replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                val req = DownloadManager.Request(Uri.parse(dUrl)).apply {
-                    setMimeType(mime)
-                    CookieManager.getInstance().getCookie(dUrl)?.let { addRequestHeader("Cookie", it) }
-                    addRequestHeader("User-Agent", ua)
-                    setTitle(name)
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "拾音/" + name)
-                    @Suppress("DEPRECATION") allowScanningByMediaScanner()
-                }
-                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                Toast.makeText(this, "开始下载：$name", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(this, "下载失败", Toast.LENGTH_SHORT).show()
-            }
+        // 网页里的下载：点下载按钮、点直接的音频链接、长按链接，都自己下到手机里
+        web.setDownloadListener { dUrl, ua, disp, mime, _ -> download(dUrl, disp, mime) }
+        web.setOnLongClickListener {
+            val h = web.hitTestResult
+            val u = h.extra
+            if (u != null && (h.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || h.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) && (u.startsWith("http") || u.startsWith("data:"))) {
+                android.app.AlertDialog.Builder(this).setItems(arrayOf("下载这个链接", "复制链接")) { _, w ->
+                    if (w == 0) download(u, null, null)
+                    else (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("url", u))
+                }.show(); true
+            } else false
         }
+        web.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface fun blob(data: String, name: String) { runOnUiThread { download(data, if (name.isNotEmpty()) "attachment; filename=\"$name\"" else null, null) } }
+            @android.webkit.JavascriptInterface fun fail() { runOnUiThread { toast("这个文件没法下载") } }
+        }, "SYDL")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
@@ -128,6 +122,22 @@ class WebActivity : ComponentActivity() {
         val url = intent.getStringExtra(EXTRA_URL) ?: ""
         val scheme = Uri.parse(url).scheme
         if (scheme == "https" || scheme == "http") web.loadUrl(url) else finish()
+    }
+
+    private var toastRef: Toast? = null
+    private fun toast(m: String) { toastRef?.cancel(); toastRef = Toast.makeText(this, m, Toast.LENGTH_SHORT).also { it.show() } }
+
+    private fun download(url: String, disp: String?, mime: String?) {
+        if (url.startsWith("blob:")) {
+            val js = "(function(){fetch('" + url.replace("'", "%27") + "').then(r=>r.blob()).then(b=>{var f=new FileReader();f.onload=function(){SYDL.blob(f.result,'')};f.readAsDataURL(b)}).catch(function(){SYDL.fail()})})()"
+            web.evaluateJavascript(js, null); return
+        }
+        WebDownloader.start(this, url, web.settings.userAgentString, web.url, disp, mime) { msg, p, done ->
+            if (isFinishing || isDestroyed) return@start
+            if (done) { bar.visibility = View.GONE; toast(msg) }
+            else if (p == 0) { toast(msg); bar.progress = 0; bar.visibility = View.VISIBLE }
+            else { bar.progress = p; bar.visibility = if (p in 1..99) View.VISIBLE else View.GONE }
+        }
     }
 
     override fun onDestroy() {
