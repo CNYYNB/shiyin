@@ -22,10 +22,14 @@ android {
 
     signingConfigs {
         create("mykey") {
+            // 签名信息放在本地 keystore/keystore.properties（不进仓库）
+            val kp = java.util.Properties()
+            val kf = rootProject.file("keystore/keystore.properties")
+            if (kf.exists()) kf.inputStream().use { kp.load(it) }
             storeFile = rootProject.file("keystore/myplayer-debug.jks")
-            storePassword = "android"
-            keyAlias = "myplayer"
-            keyPassword = "android"
+            storePassword = kp.getProperty("storePassword") ?: System.getenv("SHIYIN_STORE_PASSWORD")
+            keyAlias = kp.getProperty("keyAlias") ?: "myplayer"
+            keyPassword = kp.getProperty("keyPassword") ?: System.getenv("SHIYIN_KEY_PASSWORD")
         }
     }
 

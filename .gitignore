@@ -1,0 +1,6 @@
+# 签名和本地凭据，不要提交
+*.jks
+*.keystore
+*.p12
+keystore/
+local.properties
