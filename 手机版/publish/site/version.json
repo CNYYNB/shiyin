@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "2.4.0",
-  "apk": "myplayer-2.4.0.apk",
-  "notes": "2.4.0：搜索框右边可以切换本地搜索和网页搜索，网页搜索可选必应、百度、Google，结果在拾音里打开。",
-  "sha256": "8b884400e8698f690a3b9a937cc7e6d132b9dc3519c82cbe7d8dacb249834c0d"
+  "versionCode": 19,
+  "versionName": "2.4.1",
+  "apk": "myplayer-2.4.1.apk",
+  "notes": "2.4.1：网页里点下载可以存文件了，存在 音乐/拾音，回到拾音自动进曲库。",
+  "sha256": "6609310b39dadf4d69f55dfdff5c22e839437d8d970879f861c745cee37cec72"
 }

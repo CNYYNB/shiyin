@@ -10,7 +10,12 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.app.DownloadManager
+import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.webkit.WebChromeClient
+import android.widget.Toast
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -94,6 +99,27 @@ class WebActivity : ComponentActivity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, p: Int) { bar.progress = p; bar.visibility = if (p in 1..99) View.VISIBLE else View.GONE }
             override fun onReceivedTitle(view: WebView, title: String?) { titleView.text = title ?: "" }
+        }
+        // 网页里的下载：交给系统下载管理器，存到 音乐/拾音，下完系统媒体库会收录，回到拾音自动扫进曲库
+        web.setDownloadListener { dUrl, ua, disp, mime, _ ->
+            val sc = Uri.parse(dUrl).scheme
+            if (sc != "http" && sc != "https") { Toast.makeText(this, "这个文件没法下载", Toast.LENGTH_SHORT).show(); return@setDownloadListener }
+            try {
+                val name = URLUtil.guessFileName(dUrl, disp, mime).replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                val req = DownloadManager.Request(Uri.parse(dUrl)).apply {
+                    setMimeType(mime)
+                    CookieManager.getInstance().getCookie(dUrl)?.let { addRequestHeader("Cookie", it) }
+                    addRequestHeader("User-Agent", ua)
+                    setTitle(name)
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "拾音/" + name)
+                    @Suppress("DEPRECATION") allowScanningByMediaScanner()
+                }
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                Toast.makeText(this, "开始下载：$name", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "下载失败", Toast.LENGTH_SHORT).show()
+            }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
