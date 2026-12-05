@@ -555,6 +555,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun openWeb(url: String) = main.post {
+            val sch = Uri.parse(url).scheme
+            if (sch == "https" || sch == "http") startActivity(Intent(this@MainActivity, WebActivity::class.java).putExtra(WebActivity.EXTRA_URL, url))
+        }
         @JavascriptInterface fun toast(msg: String) = this@MainActivity.toast(msg)
         @JavascriptInterface fun exitApp() = main.post { moveTaskToBack(true) }
         // ---- 传到电脑 ----

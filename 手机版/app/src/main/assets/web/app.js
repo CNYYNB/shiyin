@@ -734,8 +734,41 @@
   // ---------------- 搜索 ----------------
   let searchTimer = 0;
   $('searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => renderSearch($('searchInput').value), 120); });
+  // 3.0 网页搜索：搜索框右边切换本地 / 网页，记住上次用的模式和搜索引擎
+  const ENGINES = { bing: { name: '必应', url: 'https://cn.bing.com/search?q=' }, baidu: { name: '百度', url: 'https://www.baidu.com/s?wd=' }, google: { name: 'Google', url: 'https://www.google.com/search?q=' } };
+  let webMode = kvGet('searchWeb', false) === true;
+  let engine = ENGINES[kvGet('searchEngine', 'bing')] ? kvGet('searchEngine', 'bing') : 'bing';
+  let webHist = kvGet('webHistory', []); if (!Array.isArray(webHist)) webHist = [];
+  const IC_WEB = '<svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.5 4.5-1.41 1.41-4.5-4.5A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>';
+  const IC_HIST = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.3V7h-2z"/></svg>';
+  const IC_DEL = '<svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg>';
+  function applySearchMode() {
+    $('searchMode').classList.toggle('web', webMode);
+    $('searchInput').placeholder = webMode ? '在网上搜索' : '搜索歌曲、歌手、专辑';
+  }
+  applySearchMode();
+  $('searchMode').onclick = () => { webMode = !webMode; kvSet('searchWeb', webMode); applySearchMode(); renderSearch($('searchInput').value); $('searchInput').focus(); };
+  function webSearch(q) {
+    q = String(q || '').trim(); if (!q) return;
+    webHist = [q].concat(webHist.filter((x) => x !== q)).slice(0, 10); kvSet('webHistory', webHist);
+    A.openWeb(ENGINES[engine].url + encodeURIComponent(q));
+    renderSearch($('searchInput').value);
+  }
+  $('searchInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (webMode) { e.preventDefault(); webSearch($('searchInput').value); $('searchInput').blur(); }
+    else $('searchInput').blur();
+  });
+  function renderWeb(q) {
+    q = q.trim();
+    let h = '<div class="engines">' + Object.entries(ENGINES).map(([k, e]) => `<button class="chip ${k === engine ? 'sel' : ''}" data-eng="${k}">${e.name}</button>`).join('') + '</div>';
+    if (q) h += `<div class="row web-go" data-k="wgo"><div class="ic">${IC_WEB}</div><div class="txt"><div class="t1">${esc(q)}</div></div></div>`;
+    h += webHist.filter((x) => !q || x.toLowerCase().includes(q.toLowerCase())).map((x) => `<div class="row web-hist" data-k="wh" data-q="${esc(x)}"><div class="ic">${IC_HIST}</div><div class="txt"><div class="t1">${esc(x)}</div></div><button class="del" data-del="1" aria-label="删除">${IC_DEL}</button></div>`).join('');
+    $('searchResults').innerHTML = h;
+  }
   let searchSongs = [];
   function renderSearch(q) {
+    if (webMode) return renderWeb(q);
     q = q.trim().toLowerCase();
     const box = $('searchResults');
     if (!q) { box.innerHTML = `<div class="sh-note">输入关键词搜索 ${tracks.length} 首歌曲</div>`; return; }
@@ -751,8 +784,15 @@
     box.innerHTML = h || '<div class="sh-note">没有找到相关内容</div>';
   }
   $('searchResults').addEventListener('click', (e) => {
+    const eb = e.target.closest('[data-eng]');
+    if (eb) { engine = eb.dataset.eng; kvSet('searchEngine', engine); renderSearch($('searchInput').value); return; }
     const r = e.target.closest('.row'); if (!r) return;
     const k = r.dataset.k;
+    if (k === 'wgo') return webSearch($('searchInput').value);
+    if (k === 'wh') {
+      if (e.target.closest('[data-del]')) { webHist = webHist.filter((x) => x !== r.dataset.q); kvSet('webHistory', webHist); renderSearch($('searchInput').value); return; }
+      $('searchInput').value = r.dataset.q; return webSearch(r.dataset.q);
+    }
     if (k === 'ar') openArtist(artists.find((x) => x.name === r.dataset.n));
     if (k === 'al') openAlbum(albums.find((x) => x.key === r.dataset.n));
     if (k === 's') {

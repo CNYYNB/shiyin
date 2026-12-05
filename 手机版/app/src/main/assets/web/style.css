@@ -103,7 +103,24 @@ body.no-mini .scan-banner { bottom: 14px; }
 .detail-head .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .search-bar { padding-left: 4px; }
-.search-bar input { flex: 1; height: 40px; border-radius: 20px; border: 0; background: var(--bg2); padding: 0 16px; outline: none; font-size: 15px; }
+.search-bar .sbox { flex: 1; position: relative; display: flex; align-items: center; height: 40px; border-radius: 20px; background: var(--bg2); min-width: 0; }
+.search-bar input { flex: 1; min-width: 0; height: 40px; border-radius: 20px; border: 0; background: transparent; padding: 0 8px 0 16px; outline: none; font-size: 15px; }
+.search-bar input::-webkit-search-cancel-button { display: none; }
+/* 3.0 本地 / 网页 切换：两个图标，滑块落在当前那个上 */
+.smode { position: relative; flex: none; display: flex; align-items: center; width: 64px; height: 32px; margin-right: 4px; padding: 0; border-radius: 16px; background: var(--bg3); }
+.smode .knob { position: absolute; top: 3px; left: 3px; width: 28px; height: 26px; border-radius: 13px; background: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.3,.7,.3,1); }
+.smode.web .knob { transform: translateX(30px); }
+.smode svg { position: relative; width: 32px; height: 18px; fill: var(--fg2); transition: fill .2s; }
+.smode:not(.web) .i-local, .smode.web .i-web { fill: #062417; }
+body.light .smode:not(.web) .i-local, body.light .smode.web .i-web { fill: #fff; }
+.engines { display: flex; gap: 10px; padding: 14px 16px 6px; }
+.engines .chip.sel { background: var(--accent); color: #062417; font-weight: 600; }
+body.light .engines .chip.sel { color: #fff; }
+.web-go .ic, .web-hist .ic { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; }
+.web-go .ic svg, .web-hist .ic svg { width: 20px; height: 20px; fill: var(--fg2); }
+.web-go .t1 { color: var(--accent); }
+.web-hist .del { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--fg3); }
+.web-hist .del svg { width: 16px; height: 16px; fill: currentColor; }
 .sec-title { padding: 14px 16px 6px; color: var(--fg2); font-size: 13px; }
 
 .mini { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--mini); background: #232429; border-radius: 12px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 8px; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,.45); overflow: hidden; }

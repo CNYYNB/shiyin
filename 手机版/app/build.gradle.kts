@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,10 +13,10 @@ android {
         applicationId = "com.louis.myplayer"
         minSdk = 24
         targetSdk = 34
-        versionCode = 17
-        versionName = "2.3.2"
+        versionCode = 18
+        versionName = "2.4.0"
         // Where version.json + the APK are hosted. Override with -PupdateBaseUrl=https://… if it moves.
-        val updateBaseUrl = (project.findProperty("updateBaseUrl") as String?) ?: "https://shiyin.example.com"
+        val updateBaseUrl = (project.findProperty("updateBaseUrl") as String?) ?: "https://myplayer-louis.pages.dev"
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
     }
 
@@ -23,7 +25,7 @@ android {
     signingConfigs {
         create("mykey") {
             // 签名信息放在本地 keystore/keystore.properties（不进仓库）
-            val kp = java.util.Properties()
+            val kp = Properties()
             val kf = rootProject.file("keystore/keystore.properties")
             if (kf.exists()) kf.inputStream().use { kp.load(it) }
             storeFile = rootProject.file("keystore/myplayer-debug.jks")
