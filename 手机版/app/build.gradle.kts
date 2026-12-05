@@ -13,8 +13,8 @@ android {
         applicationId = "com.louis.myplayer"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.4.3"
+        versionCode = 22
+        versionName = "2.4.4"
         // Where version.json + the APK are hosted. Override with -PupdateBaseUrl=https://… if it moves.
         val updateBaseUrl = (project.findProperty("updateBaseUrl") as String?) ?: "https://myplayer-louis.pages.dev"
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")

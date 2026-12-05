@@ -121,6 +121,26 @@ body.light .engines .chip.sel { color: #fff; }
 .web-go .t1 { color: var(--accent); }
 .web-hist .del { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--fg3); }
 .web-hist .del svg { width: 16px; height: 16px; fill: currentColor; }
+/* 书签：引擎那一行最右边，正好在切换按钮下面 */
+.engines { align-items: center; }
+.bm-btn { margin-left: auto; margin-right: 6px; width: 36px; height: 36px; flex: none; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: var(--bg2); }
+.bm-btn svg { width: 18px; height: 18px; fill: var(--fg2); }
+.bm-btn.on { background: var(--accent); }
+.bm-btn.on svg { fill: #062417; }
+body.light .bm-btn.on svg { fill: #fff; }
+.bm-mask { position: absolute; inset: 0; z-index: 25; background: rgba(0,0,0,.28); animation: fadeIn .12s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.bm-pop { position: absolute; right: 10px; width: min(78vw, 300px); max-height: 60vh; overflow-y: auto; background: #232429; border-radius: 14px; padding: 6px 0; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+body.light .bm-pop { background: #fff; }
+.bm-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 52px; }
+.bm-row:active { background: var(--bg3); }
+.bm-ic { width: 32px; height: 32px; flex: none; border-radius: 16px; background: var(--bg3); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.bm-row .txt { flex: 1; min-width: 0; }
+.bm-row .t1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm-row .t2 { font-size: 12px; color: var(--fg3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm-del { display: none; flex: none; padding: 6px 12px; border-radius: 14px; background: #e5484d; color: #fff; font-size: 13px; }
+.bm-row.edit .bm-del { display: block; }
+.bm-empty { padding: 22px 16px; color: var(--fg3); font-size: 13.5px; text-align: center; line-height: 1.7; }
 .sec-title { padding: 14px 16px 6px; color: var(--fg2); font-size: 13px; }
 
 .mini { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--mini); background: #232429; border-radius: 12px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 8px; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,.45); overflow: hidden; }

@@ -1,7 +1,7 @@
 {
-  "versionCode": 21,
-  "versionName": "2.4.3",
-  "apk": "myplayer-2.4.3.apk",
-  "notes": "2.4.3：网页下载的文件按内容认格式，不会再变成 .bin。",
-  "sha256": "b81ea6ab982575a4d524f46404ea00adeea81d7efbf11c2e189390d508146ac4"
+  "versionCode": 22,
+  "versionName": "2.4.4",
+  "apk": "myplayer-2.4.4.apk",
+  "notes": "2.4.4：网页搜索加了书签。网页右上角点星星加书签，搜索页切换按钮下面的书签按钮打开列表，长按可以删除。",
+  "sha256": "7fd83154db5f10889a8b9f6f98baf5389fc19b0f5630d8802d615a75c6603c4a"
 }

@@ -30,6 +30,9 @@ class WebActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var titleView: TextView
     private lateinit var bar: ProgressBar
+    private lateinit var star: ImageButton
+    private var accentColor = 0
+    private var fgColor = 0
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
 
@@ -40,6 +43,7 @@ class WebActivity : ComponentActivity() {
         val bg = Color.parseColor(if (light) "#F6F6F8" else "#121214")
         val fg = Color.parseColor(if (light) "#18181B" else "#F1F1F3")
         val accent = Color.parseColor(if (light) "#0FA968" else "#1ED68A")
+        accentColor = accent; fgColor = fg
         window.statusBarColor = bg; window.navigationBarColor = bg
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light
@@ -60,6 +64,8 @@ class WebActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4f) }
         }
         top.addView(titleView)
+        star = iconBtn(R.drawable.ic_star_outline, "加书签") { toggleBookmark() }
+        top.addView(star)
         top.addView(iconBtn(R.drawable.ic_refresh, "刷新") { web.reload() })
         root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f)))
 
@@ -93,7 +99,8 @@ class WebActivity : ComponentActivity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
                 return true
             }
-            override fun onPageFinished(view: WebView, url: String?) { titleView.text = view.title ?: url ?: "" }
+            override fun onPageFinished(view: WebView, url: String?) { titleView.text = view.title ?: url ?: ""; updateStar() }
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { updateStar() }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, p: Int) { bar.progress = p; bar.visibility = if (p in 1..99) View.VISIBLE else View.GONE }
@@ -122,6 +129,33 @@ class WebActivity : ComponentActivity() {
         val url = intent.getStringExtra(EXTRA_URL) ?: ""
         val scheme = Uri.parse(url).scheme
         if (scheme == "https" || scheme == "http") web.loadUrl(url) else finish()
+    }
+
+    // 书签存在 Kv 的 webBookmarks：[{"t":标题,"u":网址}]，搜索页的书签列表读同一份
+    private fun loadBm(): org.json.JSONArray = try { org.json.JSONArray(Kv.get(this, "webBookmarks") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+    private fun bmIndex(arr: org.json.JSONArray, u: String): Int { for (i in 0 until arr.length()) if (arr.optJSONObject(i)?.optString("u") == u) return i; return -1 }
+    private fun updateStar() {
+        val u = web.url ?: return
+        val on = bmIndex(loadBm(), u) >= 0
+        star.setImageResource(if (on) R.drawable.ic_star else R.drawable.ic_star_outline)
+        star.setColorFilter(if (on) accentColor else fgColor)
+        star.contentDescription = if (on) "取消书签" else "加书签"
+    }
+    private fun toggleBookmark() {
+        val u = web.url ?: return
+        if (!(u.startsWith("http://") || u.startsWith("https://"))) return
+        val arr = loadBm(); val i = bmIndex(arr, u)
+        val out = org.json.JSONArray()
+        if (i >= 0) {
+            for (k in 0 until arr.length()) if (k != i) out.put(arr.get(k))
+            toast("已取消书签")
+        } else {
+            out.put(org.json.JSONObject().put("t", (web.title ?: "").take(80)).put("u", u))
+            for (k in 0 until arr.length()) out.put(arr.get(k))
+            toast("已加到书签")
+        }
+        Kv.set(this, "webBookmarks", out.toString())
+        updateStar()
     }
 
     private var toastRef: Toast? = null

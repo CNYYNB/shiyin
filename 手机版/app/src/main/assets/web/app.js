@@ -759,15 +759,55 @@
     if (webMode) { e.preventDefault(); webSearch($('searchInput').value); $('searchInput').blur(); }
     else $('searchInput').blur();
   });
+  // 书签：网页页面右上角的星星加，存在 webBookmarks（[{t,u}]）；这里只读、打开、删除
+  const IC_BM = '<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1zm1 2v12.3l5-3.2 5 3.2V5H7z"/></svg>';
+  const IC_BM_ON = '<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
+  function getBm() { const v = kvGet('webBookmarks', []); return Array.isArray(v) ? v.filter((b) => b && b.u) : []; }
+  function bmHost(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+  function bmLetter(b) { const s = String(b.t || bmHost(b.u)).trim(); return (s[0] || '?').toUpperCase(); }
+  function bmColor(u) { let h = 0; for (const c of bmHost(u)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},62%,58%)`; }
+  function closeBm() { const p = $('bmPop'); if (p) p.remove(); const b = document.querySelector('.bm-btn'); if (b) { b.classList.remove('on'); b.innerHTML = IC_BM; } }
+  function openBm() {
+    closeBm();
+    const list = getBm(); const btn = document.querySelector('.bm-btn');
+    if (btn) { btn.classList.add('on'); btn.innerHTML = IC_BM_ON; }
+    const pop = document.createElement('div'); pop.id = 'bmPop'; pop.className = 'bm-mask';
+    const items = list.length ? list.map((b, i) => `<div class="bm-row" data-i="${i}"><div class="bm-ic" style="color:${bmColor(b.u)}">${esc(bmLetter(b))}</div><div class="txt"><div class="t1">${esc(b.t || bmHost(b.u))}</div><div class="t2">${esc(bmHost(b.u))}</div></div><button class="bm-del" data-del="1">删除</button></div>`).join('')
+      : '<div class="bm-empty">还没有书签<br>在网页右上角点星星就能加</div>';
+    pop.innerHTML = `<div class="bm-pop">${items}</div>`;
+    $('searchPage').appendChild(pop);
+    const top = btn ? btn.getBoundingClientRect().bottom + 6 : 100;
+    pop.querySelector('.bm-pop').style.top = top + 'px';
+    let lp = 0, lpFired = false;
+    pop.addEventListener('touchstart', (e) => {
+      const r = e.target.closest('.bm-row'); if (!r || e.target.closest('.bm-del')) return;
+      lpFired = false; clearTimeout(lp);
+      lp = setTimeout(() => { lpFired = true; pop.querySelectorAll('.bm-row.edit').forEach((x) => x !== r && x.classList.remove('edit')); r.classList.add('edit'); if (navigator.vibrate) navigator.vibrate(15); }, 480);
+    }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach((ev) => pop.addEventListener(ev, () => clearTimeout(lp), { passive: true }));
+    pop.addEventListener('contextmenu', (e) => e.preventDefault());
+    pop.addEventListener('click', (e) => {
+      if (lpFired) { lpFired = false; return; }
+      const r = e.target.closest('.bm-row');
+      if (!r) return closeBm();
+      const cur = getBm(); const b = list[+r.dataset.i]; if (!b) return;
+      if (e.target.closest('.bm-del')) {
+        kvSet('webBookmarks', cur.filter((x) => x.u !== b.u)); toast('已删除'); openBm(); return;
+      }
+      if (r.classList.contains('edit')) { r.classList.remove('edit'); return; }
+      closeBm(); A.openWeb(b.u);
+    });
+  }
   function renderWeb(q) {
     q = q.trim();
-    let h = '<div class="engines">' + Object.entries(ENGINES).map(([k, e]) => `<button class="chip ${k === engine ? 'sel' : ''}" data-eng="${k}">${e.name}</button>`).join('') + '</div>';
+    let h = '<div class="engines">' + Object.entries(ENGINES).map(([k, e]) => `<button class="chip ${k === engine ? 'sel' : ''}" data-eng="${k}">${e.name}</button>`).join('') + `<button class="bm-btn" aria-label="书签">${IC_BM}</button></div>`;
     if (q) h += `<div class="row web-go" data-k="wgo"><div class="ic">${IC_WEB}</div><div class="txt"><div class="t1">${esc(q)}</div></div></div>`;
     h += webHist.filter((x) => !q || x.toLowerCase().includes(q.toLowerCase())).map((x) => `<div class="row web-hist" data-k="wh" data-q="${esc(x)}"><div class="ic">${IC_HIST}</div><div class="txt"><div class="t1">${esc(x)}</div></div><button class="del" data-del="1" aria-label="删除">${IC_DEL}</button></div>`).join('');
     $('searchResults').innerHTML = h;
   }
   let searchSongs = [];
   function renderSearch(q) {
+    closeBm();
     if (webMode) return renderWeb(q);
     q = q.trim().toLowerCase();
     const box = $('searchResults');
@@ -784,6 +824,7 @@
     box.innerHTML = h || '<div class="sh-note">没有找到相关内容</div>';
   }
   $('searchResults').addEventListener('click', (e) => {
+    if (e.target.closest('.bm-btn')) return document.getElementById('bmPop') ? closeBm() : openBm();
     const eb = e.target.closest('[data-eng]');
     if (eb) { engine = eb.dataset.eng; kvSet('searchEngine', engine); renderSearch($('searchInput').value); return; }
     const r = e.target.closest('.row'); if (!r) return;
