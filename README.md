@@ -19,8 +19,8 @@
 
 到右边的 **Releases** 下载最新版，下载就能用，不需要服务器：
 
-- 手机：`Shiyin-Android-2.3.2.apk`（Android 7 及以上，直接安装）
-- 电脑：`Shiyin-Windows-Setup-0.3.0.exe`（Windows 10/11，双击安装）
+- 手机：`Shiyin-Android-2.4.4.apk`（Android 7 及以上，直接安装）
+- 电脑：`Shiyin-Windows-Setup-0.3.0.exe`（Windows 10/11，双击安装；在 [v2.3.2](https://github.com/CNYYNB/shiyin/releases/tag/v2.3.2) 里）
 
 安装后「设置 → 检查更新」可以手动更新到作者发布的新版本，不会自己弹窗。
 
