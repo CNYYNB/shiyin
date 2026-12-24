@@ -557,8 +557,20 @@ object Library {
         return MediaItem.Builder().setMediaId(t.id).setUri(Uri.parse(t.uri)).setMediaMetadata(md).build()
     }
 
+    /** A file opened from outside (默认音乐应用) that isn't in the library: played straight from its uri. */
+    const val EXT = "ext:"
+    fun externalItem(uri: Uri, title: String): MediaItem {
+        val md = MediaMetadata.Builder().setTitle(title).setDisplayTitle(title).setIsPlayable(true).setIsBrowsable(false).build()
+        return MediaItem.Builder().setMediaId(EXT + uri).setUri(uri).setMediaMetadata(md)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build()).build()
+    }
+
     fun resolve(item: MediaItem): MediaItem? {
         if (item.localConfiguration != null && item.mediaMetadata.title != null) return item
+        if (item.mediaId.startsWith(EXT)) {
+            val u = item.requestMetadata.mediaUri ?: Uri.parse(item.mediaId.removePrefix(EXT))
+            return externalItem(u, item.mediaMetadata.title?.toString() ?: (u.lastPathSegment ?: "音频"))
+        }
         val t = get(item.mediaId) ?: return null
         return mediaItem(t)
     }

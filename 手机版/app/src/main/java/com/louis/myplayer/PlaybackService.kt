@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -29,6 +30,12 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        // 2.4.5: 播放模式以用户在拾音里选的为准，服务重建、外部控制（通知栏/蓝牙/车机）改动都会被纠正回来
+        applyMode(player)
+        player.addListener(object : Player.Listener {
+            override fun onRepeatModeChanged(repeatMode: Int) { player.applicationLooper.let { android.os.Handler(it).post { applyMode(player) } } }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { android.os.Handler(player.applicationLooper).post { applyMode(player) } }
+        })
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -43,6 +50,14 @@ class PlaybackService : MediaSessionService() {
                     Futures.immediateFuture(mediaItems.mapNotNull { Library.resolve(it) }.toMutableList())
             })
             .build()
+    }
+
+    private fun applyMode(p: Player) {
+        val m = PlayMode.get(this)
+        val rep = if (m == "one") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_ALL
+        val shuf = m == "shuffle"
+        if (p.repeatMode != rep) p.repeatMode = rep
+        if (p.shuffleModeEnabled != shuf) p.shuffleModeEnabled = shuf
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

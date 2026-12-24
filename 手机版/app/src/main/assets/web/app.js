@@ -839,7 +839,9 @@
     if (k === 's') {
       const t = searchSongs[+r.dataset.i];
       if (e.target.closest('.more')) return songMenu(t);
-      playList(searchSongs.map((x) => x.id), +r.dataset.i);
+      // 2.4.5: 从搜索点歌，队列用整个音乐库（按当前排序），从这首开始；不再只放搜索结果（只有一首时会一直重复）
+      const all = sortedSongs().map((x) => x.id); const at = all.indexOf(t.id);
+      if (at >= 0) playList(all, at); else playList(searchSongs.map((x) => x.id), +r.dataset.i);
     }
   });
 
@@ -1156,10 +1158,11 @@
   function restoreSession() {
     const s = kvGet('session', null);
     if (!s || !s.ids || !s.ids.length) return;
-    const ids = s.ids.filter((id) => byId.has(id)); if (!ids.length) return;
+    let ids = s.ids.filter((id) => byId.has(id)); if (!ids.length) return;
     const curId = s.ids[s.index];
+    // 2.4.5: 旧版搜索留下的单曲队列，恢复时换成整个音乐库，顺序播放才会往下走
+    if (ids.length === 1 && tracks.length > 1) { const all = sortedSongs().map((x) => x.id); if (all.includes(ids[0])) ids = all; }
     let idx = ids.indexOf(curId); if (idx < 0) idx = 0;
-    A.setMode(s.mode || 'all');
     A.play(JSON.stringify(ids), idx, idx === ids.indexOf(curId) ? s.pos || 0 : 0, false);
   }
 
@@ -1323,6 +1326,15 @@
   App.onBack = () => closeTop();
   App.onState = () => poll();
   App.onController = () => { setTimeout(poll, 100); };
+  // 2.4.5: 外部打开（默认音乐应用）的歌在音乐库里 → 整个音乐库按当前排序从这首开始放，并打开播放页
+  App.openTrack = (id) => {
+    restored = true;
+    const all = sortedSongs().map((x) => x.id); const at = all.indexOf(id);
+    if (at < 0) return;
+    if (!$('sheet').classList.contains('hidden')) closeSheet();
+    playList(all, at); setTimeout(openNow, 150);
+  };
+  App.onExternal = (name) => { restored = true; toast('不在音乐库里，已直接播放' + (name ? '：' + name : '')); };
   App.onPermission = (ok, blocked) => {
     if (ok) { hidePerm(); scanning = true; $('scanBanner').classList.remove('hidden'); $('scanText').textContent = '正在扫描…'; $('emptyState').classList.add('hidden'); A.rescan(); return; }
     showPerm(blocked);

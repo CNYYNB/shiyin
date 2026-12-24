@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
                 return true
             }
 
-            override fun onPageFinished(view: WebView?, url: String?) { pageReady = true }
+            override fun onPageFinished(view: WebView?, url: String?) { pageReady = true; main.postDelayed({ deliverOpen() }, 300) }
         }
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         connectController()
+        takeViewIntent(intent)
     }
 
     private fun connectController() {
@@ -167,6 +168,8 @@ class MainActivity : ComponentActivity() {
                 })
                 updateQueue(); updateState()
                 js("App.onController && App.onController(${c.mediaItemCount})")
+                applyModeTo(PlayMode.get(this@MainActivity))
+                deliverOpen()
             } catch (e: Exception) {
                 toast("播放服务连接失败：${e.message}")
             }
@@ -294,6 +297,78 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onMain(block: (MediaController) -> Unit) = main.post { controller?.let(block) }
+
+    private fun applyModeTo(mode: String) = onMain { c ->
+        when (mode) {
+            "one" -> { c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_ONE }
+            "shuffle" -> { c.repeatMode = Player.REPEAT_MODE_ALL; c.shuffleModeEnabled = true }
+            else -> { c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_ALL }
+        }
+    }
+
+    // ---- 2.4.5: 从文件管理器等外部打开音频（默认音乐应用） ----
+    private var pendingOpen: Uri? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeViewIntent(intent)
+    }
+
+    private fun takeViewIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val u = intent.data ?: return
+        intent.data = null; intent.action = null // 旋转/重建时不重复播放
+        pendingOpen = u
+        deliverOpen()
+    }
+
+    private fun deliverOpen() {
+        val u = pendingOpen ?: return
+        val c = controller ?: return
+        if (!pageReady) return
+        pendingOpen = null
+        io.execute {
+            val t = findTrack(u)
+            main.post {
+                if (t != null) {
+                    js("window.App && App.openTrack && App.openTrack(${JSONObject.quote(t.id)})")
+                } else {
+                    val name = displayName(u)
+                    c.setMediaItem(Library.externalItem(u, name.substringBeforeLast('.').ifBlank { "音频" }))
+                    c.prepare(); c.play()
+                    js("window.App && App.onExternal && App.onExternal(${JSONObject.quote(name)})")
+                }
+            }
+        }
+    }
+
+    private fun displayName(u: Uri): String {
+        if (u.scheme == "file") return u.lastPathSegment ?: ""
+        return try {
+            contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) ?: "" else ""
+            } ?: ""
+        } catch (_: Exception) { "" }
+    }
+
+    /** Same file already in the library? Match by uri, then path, then file name + size. */
+    private fun findTrack(u: Uri): Track? {
+        val all = Library.tracks
+        val us = u.toString()
+        all.firstOrNull { it.uri == us }?.let { return it }
+        if (u.scheme == "file") { val p = u.path ?: ""; all.firstOrNull { it.path.isNotEmpty() && it.path == p }?.let { return it } }
+        var name = ""; var size = -1L
+        try {
+            if (u.scheme == "file") { val f = java.io.File(u.path ?: ""); name = f.name; size = f.length() }
+            else contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use {
+                if (it.moveToFirst()) { name = it.getString(0) ?: ""; if (!it.isNull(1)) size = it.getLong(1) }
+            }
+        } catch (_: Exception) {}
+        if (name.isEmpty() || size <= 0) return null
+        val key = name.substringBeforeLast('.').replace(Regex("\\s*\\(\\d+\\)$"), "").trim().lowercase() + "|" + size
+        return all.firstOrNull { it.key == key }
+    }
 
     private fun syncInfo(): JSONObject {
         var cands: List<JSONObject> = emptyList()
@@ -453,12 +528,9 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun seek(ms: Long) = onMain { it.seekTo(maxOf(0L, ms)) }
 
-        @JavascriptInterface fun setMode(mode: String) = onMain { c ->
-            when (mode) {
-                "one" -> { c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_ONE }
-                "shuffle" -> { c.repeatMode = Player.REPEAT_MODE_ALL; c.shuffleModeEnabled = true }
-                else -> { c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_ALL }
-            }
+        @JavascriptInterface fun setMode(mode: String) {
+            PlayMode.set(this@MainActivity, mode)
+            applyModeTo(mode)
         }
 
         @JavascriptInterface fun getState(): String = stateJson
